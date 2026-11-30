@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
 <title>Controle Folha de Pagamento Domésticos - Águia Contab</title>
 <style>
 :root{
@@ -52,21 +53,16 @@ header{
 .brand h1{font-size:18px; margin:0; font-weight:600; line-height:1.2;}
 .brand span{font-size:12px; opacity:.85;}
 .header-actions{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
-select, input[type=text], input[type=number], input[type=month], textarea{
+select, input[type=text], input[type=number], textarea{
   padding:9px 12px; border-radius:8px; border:1px solid var(--cinza-borda); font-size:14px; outline:none;
   background:var(--branco); color:var(--texto);
 }
-header select{border:none;}
 .btn{
   border:none; padding:10px 16px; border-radius:8px; font-size:14px; font-weight:600;
   cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:.15s; white-space:nowrap;
 }
 .btn-primary{background:var(--azul-claro); color:#fff;}
 .btn-primary:hover{background:#155f8c;}
-.btn-success{background:var(--verde); color:#fff;}
-.btn-success:hover{background:#188a4c;}
-.btn-danger{background:var(--vermelho); color:#fff;}
-.btn-danger:hover{background:#b8382e;}
 .btn-outline{background:#fff; color:var(--azul); border:1px solid var(--cinza-borda);}
 .btn-outline:hover{background:var(--cinza-bg);}
 .btn-theme{
@@ -142,13 +138,10 @@ footer{text-align:center; padding:18px; font-size:12px; color:#8492a3;}
     <img src="https://chrysx6.github.io/LinksAguiaContab/links/img/logo1.jpg" alt="Águia Contab" />
     <div>
       <h1>Controle Folha de Pagamento Domésticos</h1>
-      <span>Águia Contab • Painel Mensal</span>
+      <span>Águia Contab • Controle único</span>
     </div>
   </div>
   <div class="header-actions">
-    <select id="monthSelect" title="Selecionar mês"></select>
-    <button class="btn btn-outline" id="btnNovoMes" title="Criar novo mês em branco">＋ Novo Mês</button>
-    <button class="btn btn-success" id="btnDuplicar" title="Duplicar empregadores do mês anterior">⧉ Duplicar Mês Passado</button>
     <button class="btn-theme" id="btnTheme" title="Alternar modo claro/escuro">🌙</button>
   </div>
 </header>
@@ -168,7 +161,7 @@ footer{text-align:center; padding:18px; font-size:12px; color:#8492a3;}
       <thead><tr id="theadRow"></tr></thead>
       <tbody id="tbody"></tbody>
     </table>
-    <div class="empty" id="emptyState" style="display:none;">Nenhum empregador cadastrado neste mês ainda.</div>
+    <div class="empty" id="emptyState" style="display:none;">Nenhum empregador cadastrado ainda.</div>
   </div>
 </main>
 
@@ -209,7 +202,7 @@ footer{text-align:center; padding:18px; font-size:12px; color:#8492a3;}
           <input type="text" id="f_SENHA" />
         </div>
         <div class="form-group full">
-          <label>Checklist do mês (Sim / Não)</label>
+          <label>Checklist (Sim / Não)</label>
           <div class="status-toggle-group" id="statusToggleGroup"></div>
         </div>
       </div>
@@ -225,11 +218,7 @@ footer{text-align:center; padding:18px; font-size:12px; color:#8492a3;}
 <div class="toast" id="toast"></div>
 
 <script>
-/* =========================================================================
-   URL DO SEU APPS SCRIPT (planilha "Controle Folha de Pagamento Domésticos")
-   ========================================================================= */
 const API_URL = "https://script.google.com/macros/s/AKfycbyRc_b_jR4eQctnJJQAh2CuC6Rvdbe9ZDju-FmOW4SO9NbbZmoG6V5IXLZuZXQtREv8/exec";
-/* ========================================================================= */
 
 const BASE_COLS = ["ANALISTA","TIPO","EMPREGADOR","EMPREGADOR CPF","CODIGO DE ACESSO","SENHA"];
 const STATUS_COLS = ["ADIANTAMENTO","PAGAMENTO","DAE","E-MAIL ENVIADO","MENSSAGER"];
@@ -242,7 +231,7 @@ const LABELS = {
   "DAE":"DAE","E-MAIL ENVIADO":"E-mail Enviado","MENSSAGER":"Mensageiro","COLABORADORES ATIVOS":"Colaboradores Ativos"
 };
 
-let STATE = { headers: ALL_COLS, statusCols: STATUS_COLS, numericCols: NUMERIC_COLS, rows: [], month: null, months: [], editingRow: null, selectedRow: null };
+let STATE = { headers: ALL_COLS, statusCols: STATUS_COLS, numericCols: NUMERIC_COLS, rows: [], editingRow: null, selectedRow: null };
 
 document.getElementById('anoAtual').textContent = new Date().getFullYear();
 
@@ -253,12 +242,10 @@ function applyTheme(theme){
   localStorage.setItem('aguia_theme_domesticos', theme);
 }
 (function initTheme(){
-  const saved = localStorage.getItem('aguia_theme_domesticos') || 'light';
-  applyTheme(saved);
+  applyTheme(localStorage.getItem('aguia_theme_domesticos') || 'light');
 })();
 document.getElementById('btnTheme').addEventListener('click', () => {
-  const current = document.body.classList.contains('dark') ? 'dark' : 'light';
-  applyTheme(current === 'dark' ? 'light' : 'dark');
+  applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 });
 
 function showLoading(v){ document.getElementById('loadingOverlay').classList.toggle('active', v); }
@@ -270,16 +257,14 @@ function toast(msg, type){
   setTimeout(() => { el.style.display = 'none'; }, 3800);
 }
 
-async function apiGet(action, params){
+async function apiGet(action){
   const url = new URL(API_URL);
   url.searchParams.set('action', action);
   url.searchParams.set('_t', Date.now());
-  Object.keys(params || {}).forEach(k => url.searchParams.set(k, params[k]));
   for(let attempt=0; attempt<2; attempt++){
     try{
       const res = await fetch(url.toString(), { method:'GET', cache:'no-store' });
-      const text = await res.text();
-      return JSON.parse(text);
+      return JSON.parse(await res.text());
     }catch(err){
       if(attempt===1) throw err;
       await new Promise(r=>setTimeout(r,600));
@@ -295,8 +280,7 @@ async function apiPost(body){
         body: JSON.stringify(body),
         cache:'no-store'
       });
-      const text = await res.text();
-      return JSON.parse(text);
+      return JSON.parse(await res.text());
     }catch(err){
       if(attempt===1) throw err;
       await new Promise(r=>setTimeout(r,600));
@@ -304,68 +288,37 @@ async function apiPost(body){
   }
 }
 
-function formatMonthLabel(key){
-  const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-  const [y,m] = key.split('-');
-  return meses[parseInt(m,10)-1] + '/' + y;
-}
-
 async function init(){
   showLoading(true);
   try{
-    const resp = await apiGet('init', {});
+    const resp = await apiGet('init');
     if(resp.success === false) throw new Error(resp.error || 'Falha ao iniciar.');
-    STATE.month = resp.currentMonth;
-    STATE.months = resp.months || [];
-    STATE.rows = resp.data || [];
     STATE.headers = resp.headers || ALL_COLS;
     STATE.statusCols = resp.statusCols || STATUS_COLS;
     STATE.numericCols = resp.numericCols || NUMERIC_COLS;
-
-    populateMonths();
+    STATE.rows = resp.data || [];
     buildTableHead();
     renderTable();
     renderCards();
   }catch(err){
-    toast('Erro ao conectar com a planilha. Verifique a API_URL. ' + err.message, 'error');
-  }
-  showLoading(false);
-}
-
-function populateMonths(){
-  const select = document.getElementById('monthSelect');
-  select.innerHTML = STATE.months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
-  select.value = STATE.month;
-}
-
-async function loadMonthData(){
-  showLoading(true);
-  try{
-    const resp = await apiGet('getData', { month: STATE.month });
-    STATE.rows = resp.data || [];
-    STATE.selectedRow = null;
-    renderTable();
-    renderCards();
-  }catch(err){
-    toast('Erro ao carregar dados do mês.', 'error');
+    toast('Erro ao conectar com a planilha. ' + err.message, 'error');
   }
   showLoading(false);
 }
 
 function buildTableHead(){
-  const thead = document.getElementById('theadRow');
-  thead.innerHTML = STATE.headers.map(h => `<th>${LABELS[h]||h}</th>`).join('') + '<th>Ações</th>';
+  document.getElementById('theadRow').innerHTML =
+    STATE.headers.map(h => `<th>${LABELS[h]||h}</th>`).join('') + '<th>Ações</th>';
 }
 
 function renderCards(){
-  const wrap = document.getElementById('cardsWrap');
   const total = STATE.rows.length;
   let html = `<div class="card"><div class="num">${total}</div><div class="label">Empregadores cadastrados</div></div>`;
   STATE.statusCols.forEach(col => {
     const count = STATE.rows.filter(r => r[col] === 'Sim').length;
     html += `<div class="card"><div class="num">${count}/${total}</div><div class="label">${LABELS[col]||col}</div></div>`;
   });
-  wrap.innerHTML = html;
+  document.getElementById('cardsWrap').innerHTML = html;
 }
 
 function renderTable(filter){
@@ -395,12 +348,12 @@ function renderTable(filter){
       if(STATE.statusCols.includes(h)){
         const val = r[h] === 'Sim' ? 'Sim' : 'Não';
         const cls = val === 'Sim' ? 'sim' : 'nao';
-        return `<td><button class="badge ${cls}" onclick="event.stopPropagation(); toggleStatus(${r._row}, '${h.replace(/'/g,"\\'")}', '${val}')">${val === 'Sim' ? '✔ Sim' : '✘ Não'}</button></td>`;
+        return `<td><button class="badge ${cls}" onclick="event.stopPropagation(); toggleStatus(${r._row}, '${h}', '${val}')">${val === 'Sim' ? '✔ Sim' : '✘ Não'}</button></td>`;
       }
       if(STATE.numericCols.includes(h)){
         return `<td class="numero-cell">${r[h] !== undefined && r[h] !== '' ? r[h] : 0}</td>`;
       }
-      return `<td>${r[h] !== undefined ? r[h] : ''}</td>`;
+      return `<td>${r[h] !== undefined ? String(r[h]).replace(/</g,'&lt;') : ''}</td>`;
     }).join('');
     const selectedCls = STATE.selectedRow === r._row ? ' row-selected' : '';
     return `<tr data-row="${r._row}" class="${selectedCls.trim()}" onclick="selectRow(${r._row})">${cells}<td class="actions-col">
@@ -424,20 +377,18 @@ async function toggleStatus(rowIndex, col, currentVal){
   if(rec) rec[col] = newVal;
   renderTable();
   renderCards();
-
   try{
-    const resp = await apiPost({ action:'updateStatus', month: STATE.month, rowIndex, col, value:newVal });
-    if(resp.success === false){ toast(resp.error || 'Erro ao atualizar campo.', 'error'); await loadMonthData(); }
+    const resp = await apiPost({ action:'updateStatus', rowIndex, col, value:newVal });
+    if(resp.success === false){ toast(resp.error || 'Erro ao atualizar campo.', 'error'); await init(); }
   }catch(err){
     toast('Erro de conexão ao atualizar status.', 'error');
-    await loadMonthData();
+    await init();
   }
 }
 window.toggleStatus = toggleStatus;
 
 function buildStatusToggles(rowData){
-  const wrap = document.getElementById('statusToggleGroup');
-  wrap.innerHTML = STATE.statusCols.map(col => {
+  document.getElementById('statusToggleGroup').innerHTML = STATE.statusCols.map(col => {
     const val = rowData && rowData[col] === 'Sim' ? 'Sim' : 'Não';
     return `<div class="status-item">
       <span>${LABELS[col]||col}</span>
@@ -506,7 +457,7 @@ document.getElementById('companyForm').addEventListener('submit', async (e) => {
 
   showLoading(true);
   try{
-    const resp = await apiPost({ action:'save', month: STATE.month, rowIndex: STATE.editingRow, record });
+    const resp = await apiPost({ action:'save', rowIndex: STATE.editingRow, record });
     if(resp.success !== false){
       toast('Empregador salvo com sucesso!', 'success');
       closeModal();
@@ -526,7 +477,7 @@ async function confirmDelete(rowIndex, nome){
   if(!confirm(`Tem certeza que deseja excluir o empregador "${nome}"? Essa ação não pode ser desfeita.`)) return;
   showLoading(true);
   try{
-    const resp = await apiPost({ action:'delete', month: STATE.month, rowIndex });
+    const resp = await apiPost({ action:'delete', rowIndex });
     if(resp.success !== false){
       toast('Empregador excluído.', 'success');
       STATE.rows = resp.data || [];
@@ -542,62 +493,12 @@ async function confirmDelete(rowIndex, nome){
 }
 window.confirmDelete = confirmDelete;
 
-document.getElementById('btnDuplicar').addEventListener('click', async () => {
-  const idx = STATE.months.indexOf(STATE.month);
-  const fromMonth = STATE.months[idx+1] || STATE.months.find(m => m !== STATE.month);
-  if(!fromMonth){ toast('Não há mês anterior para duplicar.', 'error'); return; }
-  if(!confirm(`Isso vai copiar os empregadores de ${formatMonthLabel(fromMonth)} para ${formatMonthLabel(STATE.month)}. Deseja continuar?`)) return;
-  showLoading(true);
-  try{
-    const resp = await apiPost({ action:'duplicate', fromMonth, toMonth: STATE.month });
-    if(resp.success !== false){
-      toast(`${resp.added} empregador(es) duplicado(s) de ${formatMonthLabel(fromMonth)}.`, 'success');
-      STATE.rows = resp.data || [];
-      renderTable();
-      renderCards();
-    } else {
-      toast(resp.error || 'Não foi possível duplicar.', 'error');
-    }
-  }catch(err){
-    toast('Erro de conexão ao duplicar mês.', 'error');
-  }
-  showLoading(false);
-});
-
-document.getElementById('btnNovoMes').addEventListener('click', async () => {
-  const mes = prompt('Digite o novo mês no formato AAAA-MM (ex: 2026-11):');
-  if(!mes) return;
-  if(!/^\d{4}-\d{2}$/.test(mes)){ toast('Formato inválido. Use AAAA-MM.', 'error'); return; }
-  showLoading(true);
-  try{
-    const resp = await apiPost({ action:'createMonth', month: mes });
-    if(resp.success !== false){
-      STATE.months = resp.months || STATE.months;
-      populateMonths();
-      document.getElementById('monthSelect').value = mes;
-      STATE.month = mes;
-      toast('Mês criado com sucesso!', 'success');
-      await loadMonthData();
-    } else {
-      toast(resp.error || 'Erro ao criar mês.', 'error');
-    }
-  }catch(err){
-    toast('Erro de conexão ao criar mês.', 'error');
-  }
-  showLoading(false);
-});
-
-document.getElementById('monthSelect').addEventListener('change', async (e) => {
-  STATE.month = e.target.value;
-  await loadMonthData();
-});
-
 document.getElementById('searchInput').addEventListener('input', (e) => {
   renderTable(e.target.value);
 });
 
-init();
+document.addEventListener('DOMContentLoaded', init);
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"55d6c902a8a143b1ab6c5051b2a1f75b","spa":2}' crossorigin="anonymous"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"55d6c902a8a143b1ab6c5051b2a1f75b"}' crossorigin="anonymous"></script>
 </body>
 </html>
